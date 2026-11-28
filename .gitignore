@@ -1,0 +1,28 @@
+# Credenciales (no subir nunca tokens ni secretos)
+.env
+.env.*
+.databrickscfg
+.databricks/
+*.pem
+*.key
+
+# Python y Jupyter
+__pycache__/
+*.py[cod]
+.venv/
+.ipynb_checkpoints/
+
+# Editores
+.vscode/
+.idea/
+
+# Sistema operativo, Office y OneDrive
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+*.tmp
+
+# Datos generados por el pipeline (viven en OneLake, no en el repositorio)
+*.parquet
+_delta_log/

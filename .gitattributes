@@ -1,0 +1,20 @@
+# Normaliza finales de línea (Windows/OneDrive ↔ GitHub)
+* text=auto
+
+*.py     text eol=lf
+*.scala  text eol=lf
+*.sql    text eol=lf
+*.md     text eol=lf
+*.ipynb  text eol=lf
+
+# Binarios
+*.pbix   binary
+*.pbit   binary
+*.png    binary
+*.jpg    binary
+*.pdf    binary
+*.docx   binary
+*.pptx   binary
+
+# Estadísticas de lenguaje en GitHub: los notebooks cuentan como código
+*.ipynb linguist-detectable=true
