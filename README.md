@@ -35,19 +35,29 @@ Todas las tablas son Delta y están guardadas en el esquema `dbo` del Lakehouse.
 
 Para ejecutarlo basta con importar el notebook en el workspace, adjuntar el Lakehouse y el entorno, y ejecutar todas las celdas en orden.
 
+## Dashboard de Power BI
+
+He conectado Power BI al Lakehouse con un modelo semántico en modo Direct Lake (`iberian_logistics_model`) que carga las tres tablas Gold y la tabla de auditoría, con las medidas en DAX. El informe `Iberian_Cloud_Logistics_Dashboard` tiene cuatro páginas:
+
+- Comercial / Ventas: facturación, pedidos y ticket medio por mes, ciudad, segmento y categoría, con el Top 5 de ciudad y categoría.
+- Operaciones / SLA Logístico: entregas a tiempo, retrasos y coste por transportista y ciudad, con un semáforo sobre el objetivo del 65 %.
+- Fidelización / RFM: valor de los clientes (LTV), frecuencia y recencia por segmento RFM.
+- Calidad del dato: reglas de calidad de Bronze y registros descartados al pasar a Silver.
+
+El fichero `.pbix` está en `powerbi/` y las capturas de cada página en `evidence/powerbi/`.
+
 ## Estructura del repositorio
 
 ```text
 iberian-logistics-medallion/
-├── notebooks/       Notebook del proyecto ya ejecutado en Fabric
+├── notebook/        Notebook del proyecto ya ejecutado en Fabric
 ├── evidence/
 │   ├── fabric/      Capturas de la ejecución (Spark UI, auditoría, Silver, Gold, consultas SQL y Lakehouse)
 │   └── powerbi/     Capturas del dashboard
 ├── powerbi/         Dashboard de Power BI
 ├── report/          Informe ejecutivo
 └── docs/
-    ├── enunciado/   Enunciado de la práctica
-    └── architecture/
+    └── enunciado/   Enunciado de la práctica
 ```
 
 ## Resultados principales
