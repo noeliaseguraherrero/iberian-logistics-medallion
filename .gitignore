@@ -1,8 +1,6 @@
 # Credenciales (no subir nunca tokens ni secretos)
 .env
 .env.*
-.databrickscfg
-.databricks/
 *.pem
 *.key
 
