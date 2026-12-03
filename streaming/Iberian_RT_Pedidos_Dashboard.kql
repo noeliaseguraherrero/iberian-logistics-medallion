@@ -1,0 +1,88 @@
+// Consultas KQL del panel en tiempo real Iberian_RT_Pedidos_Dashboard
+// Base de datos: iberian_rt_eventhouse, tabla rt_orders_raw (la escribe el Eventstream).
+// _startTime y _endTime son los parámetros de intervalo de tiempo del panel.
+
+// ===== Página 1: Operación en vivo =====
+
+// KPIs del periodo seleccionado (eventos en bruto del Eventstream)
+rt_orders_raw
+| extend ts = todatetime(event_time), qty = toreal(quantity), price = toreal(unit_price), ship = toreal(shipping_cost)
+| where ts between (_startTime .. _endTime)
+| extend valido = isnotempty(customer_id) and qty > 0 and price > 0
+| extend facturable = valido and toupper(trim(" ", delivery_status)) != "CANCELLED"
+| summarize ['Eventos recibidos'] = count(),
+            ['Pedidos válidos'] = dcountif(order_id, valido),
+            ['Facturación (€)'] = round(sumif(qty * price + ship, facturable), 0),
+            ['Ticket medio (€)'] = round(sumif(qty * price + ship, facturable) / dcountif(order_id, facturable), 2),
+            ['% eventos con errores'] = round(100.0 * countif(not(valido)) / count(), 1)
+
+// Facturación y pedidos por minuto
+rt_orders_raw
+| extend ts = todatetime(event_time), qty = toreal(quantity), price = toreal(unit_price), ship = toreal(shipping_cost)
+| where ts between (_startTime .. _endTime)
+| where isnotempty(customer_id) and qty > 0 and price > 0 and toupper(trim(" ", delivery_status)) != "CANCELLED"
+| summarize ['Facturación (€)'] = round(sum(qty * price + ship), 2) by Minuto = bin(ts, 1m)
+| order by Minuto asc
+
+// SLA por transportista (solo DELIVERED, mismas reglas que la P2 y que Silver)
+rt_orders_raw
+| extend ts = todatetime(event_time), promised = tolong(promised_delivery_days)
+| where ts between (_startTime .. _endTime)
+| where isnotempty(customer_id) and toreal(quantity) > 0 and toreal(unit_price) > 0
+| where toupper(trim(" ", delivery_status)) == "DELIVERED"
+| extend actual = coalesce(tolong(actual_delivery_days), promised), ship = toreal(shipping_cost)
+| summarize Entregas = count(), pct = round(100.0 * countif(actual <= promised) / count(), 1),
+            Retraso = round(avg(iff(actual > promised, actual - promised, 0)), 2), Coste = round(avg(ship), 2) by Transportista = carrier
+| extend ['Semáforo'] = case(pct >= 65, "Verde", pct >= 60, "Ámbar", "Rojo")
+| project Transportista, Entregas, ['% a tiempo'] = pct, ['Retraso medio (días)'] = Retraso, ['Coste medio envío (€)'] = Coste, ['Semáforo']
+| order by ['% a tiempo'] asc
+
+// Facturación por categoría
+rt_orders_raw
+| extend ts = todatetime(event_time), qty = toreal(quantity), price = toreal(unit_price), ship = toreal(shipping_cost)
+| where ts between (_startTime .. _endTime)
+| where isnotempty(customer_id) and qty > 0 and price > 0 and toupper(trim(" ", delivery_status)) != "CANCELLED"
+| summarize ['Facturación (€)'] = round(sum(qty * price + ship), 2) by Categoría = product_category
+| order by ['Facturación (€)'] desc
+
+// Últimos pedidos recibidos y cómo los trata la capa Silver
+rt_orders_raw
+| extend ts = todatetime(event_time)
+| where ts between (_startTime .. _endTime)
+| top 12 by ts desc
+| extend ['Validación'] = case(isempty(customer_id), "Rechazado: cliente nulo",
+                               toreal(quantity) <= 0, "Rechazado: cantidad <= 0",
+                               toreal(unit_price) <= 0, "Rechazado: precio <= 0",
+                               isempty(actual_delivery_days), "OK (entrega imputada)",
+                               delivery_status != toupper(trim(" ", delivery_status)), "OK (estado normalizado)", "OK")
+| project Hora = format_datetime(ts, "HH:mm:ss"), Pedido = order_id, Cliente = customer_id, ['Categoría'] = product_category,
+          Cantidad = tolong(quantity), ['Importe (€)'] = round(toreal(quantity) * toreal(unit_price), 2), Transportista = carrier,
+          Estado = delivery_status, ['Validación']
+
+// ===== Página 2: Calidad del dato =====
+
+// Calidad del dato en vivo: % de eventos con errores por minuto y tipo
+rt_orders_raw
+| extend ts = todatetime(event_time)
+| where ts between (_startTime .. _endTime)
+| summarize Total = count(),
+            ['Cliente nulo'] = countif(isempty(customer_id)),
+            ['Cantidad <= 0'] = countif(toreal(quantity) <= 0),
+            ['Precio <= 0'] = countif(toreal(unit_price) <= 0),
+            ['Entrega real nula'] = countif(isempty(actual_delivery_days)) by Minuto = bin(ts, 1m)
+| project Minuto, ['Cliente nulo'] = round(100.0 * ['Cliente nulo'] / Total, 1), ['Cantidad <= 0'] = round(100.0 * ['Cantidad <= 0'] / Total, 1),
+          ['Precio <= 0'] = round(100.0 * ['Precio <= 0'] / Total, 1), ['Entrega real nula'] = round(100.0 * ['Entrega real nula'] / Total, 1)
+| order by Minuto asc
+
+// Eventos con errores por tipo de regla (periodo seleccionado)
+let T = rt_orders_raw | extend ts = todatetime(event_time) | where ts between (_startTime .. _endTime);
+union
+  (T | where isempty(customer_id) | summarize Eventos = count() | extend Regla = "Cliente nulo"),
+  (T | where toreal(quantity) <= 0 | summarize Eventos = count() | extend Regla = "Cantidad <= 0"),
+  (T | where toreal(unit_price) <= 0 | summarize Eventos = count() | extend Regla = "Precio <= 0"),
+  (T | where isempty(actual_delivery_days) | summarize Eventos = count() | extend Regla = "Entrega real nula (se imputa)"),
+  (T | summarize Eventos = count() - dcount(order_id) | extend Regla = "Pedido duplicado"),
+  (T | where trim(" ", delivery_status) != delivery_status or delivery_status != toupper(delivery_status)
+     | summarize Eventos = count() | extend Regla = "Estado sin normalizar (se corrige)")
+| project Regla, Eventos
+| order by Eventos desc

@@ -46,6 +46,12 @@ He conectado Power BI al Lakehouse con un modelo semántico en modo Direct Lake 
 
 El fichero `.pbix` está en `powerbi/` y las capturas de cada página en `evidence/powerbi/`.
 
+## Producción y datos en tiempo real
+
+También he llevado el proyecto a producción con datos en streaming. Un generador simula la web y envía pedidos a un Eventstream; desde ahí llegan a un Eventhouse y a Bronze, y un notebook con Structured Streaming los pasa a Silver y Gold con las mismas reglas que el batch. Un panel en tiempo real muestra los pedidos al momento, una canalización lo ejecuta todo cada día a las 07:00 y la app de Fabric `Iberian Cloud Logistics`, publicada desde el workspace de producción, junta el informe y el panel.
+
+App de Fabric: [Iberian Cloud Logistics](https://app.fabric.microsoft.com/groups/0c9695cd-a201-4399-883a-9ef19ab95dda/orgapps/3b805bf6-19af-4b87-ae2e-a8e9b71273b5) (hace falta acceso al workspace). El código está en `streaming/` y las capturas en `evidence/produccion-streaming/`.
+
 ## Estructura del repositorio
 
 ```text
@@ -53,7 +59,9 @@ iberian-logistics-medallion/
 ├── notebook/        Notebook del proyecto ya ejecutado en Fabric
 ├── evidence/
 │   ├── fabric/      Capturas de la ejecución (Spark UI, auditoría, Silver, Gold, consultas SQL y Lakehouse)
-│   └── powerbi/     Capturas del dashboard
+│   ├── powerbi/     Capturas del dashboard
+│   └── produccion-streaming/  Capturas del streaming, la producción y la app
+├── streaming/       Generador, Structured Streaming y consultas del panel en tiempo real
 ├── powerbi/         Dashboard de Power BI
 ├── report/          Informe ejecutivo
 └── docs/
