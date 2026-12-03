@@ -1,6 +1,6 @@
 // Consultas KQL del panel en tiempo real Iberian_RT_Pedidos_Dashboard
 // Base de datos: iberian_rt_eventhouse, tabla rt_orders_raw (la escribe el Eventstream).
-// _startTime y _endTime son los parámetros de intervalo de tiempo del panel.
+// _startTime y _endTime son los parámetros de intervalo de tiempo del panel (por defecto, últimas 24 horas).
 
 // ===== Página 1: Operación en vivo =====
 
@@ -15,6 +15,10 @@ rt_orders_raw
             ['Facturación (€)'] = round(sumif(qty * price + ship, facturable), 0),
             ['Ticket medio (€)'] = round(sumif(qty * price + ship, facturable) / dcountif(order_id, facturable), 2),
             ['% eventos con errores'] = round(100.0 * countif(not(valido)) / count(), 1)
+// Sin eventos en el periodo: 0 en lugar de NaN
+| extend ['Facturación (€)'] = coalesce(['Facturación (€)'], 0.0),
+         ['Ticket medio (€)'] = iff(isnan(['Ticket medio (€)']) or isnull(['Ticket medio (€)']), 0.0, ['Ticket medio (€)']),
+         ['% eventos con errores'] = iff(isnan(['% eventos con errores']) or isnull(['% eventos con errores']), 0.0, ['% eventos con errores'])
 
 // Facturación y pedidos por minuto
 rt_orders_raw
